@@ -92,7 +92,7 @@ test/platforms.test.mjs  四个配置文件的写法和互相一致；platform-r
 
 - 没设：script-path 是相对路径。把 `Siri.LLM.sgmodule` 和 `dist` 里的五个 `.js` 文件放进 Surge 的配置目录（同一层）。只有 Surge 能这样用，另外三个工具的脚本必须是网址。
 
-仓库里提交的四个配置文件是用 `SCRIPT_BASE=https://raw.githubusercontent.com/githubdulong/Script/master/BabyBackup/siri-llm/dist` 构建的。改了代码重新构建、提交前要带上同样的 `SCRIPT_BASE`，否则配置会退回相对路径，从 raw 链接就装不了了。
+仓库里提交的四个配置文件是用 `SCRIPT_BASE=https://raw.githubusercontent.com/PG2047/siri-llm/main/dist` 构建的。改了代码重新构建、提交前要带上同样的 `SCRIPT_BASE`，否则配置会退回相对路径，从 raw 链接就装不了了。
 
 ## 没做的想法
 
