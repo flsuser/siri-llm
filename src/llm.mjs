@@ -188,7 +188,7 @@ export function errorMessage(body) {
 	} catch {
 		// 不是 JSON（比如中转站返回的网页），直接用原文
 	}
-	return message.replace(/\s+/g, " ").slice(0, 200) || "（没有内容）";
+	return message.replace(/AIza[\w-]{30,}|sk-[\w-]{15,}|Bearer\s+[^\s",]+/gi, "[REDACTED]").replace(/\s+/g, " ").slice(0, 200) || "（没有内容）";
 }
 
 /** 「内容不是 JSON」的报错；内容是空的时单独说明，多半是入口没开放这个接口，或被它前面的防护拦了 */
