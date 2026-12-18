@@ -25,14 +25,45 @@ export const IMAGE_TOOL = {
 	},
 };
 
+function nativeImage(image, prompt, ErrorType) {
+	if (image.provider !== "gemini" || image.baseURL.replace(/\/+$/, "") !== "https://generativelanguage.googleapis.com/v1beta/openai") return;
+	const model = image.model.trim().replace(/^models\//, "");
+	if (/^imagen-/i.test(model)) throw new ErrorType("Imagen 已停用，请清空绘图模型或填写 gemini-nano-banana-2.1。");
+	if (!/^gemini-[a-z0-9._-]+$/i.test(model)) throw new ErrorType("请填写 Gemini 绘图模型 ID。");
+	return {
+		url: "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+		headers: { "Content-Type": "application/json", "x-goog-api-key": image.key },
+		body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"] } }),
+	};
+}
+
+function imageParts(json, ErrorType, limit) {
+	if (!json || typeof json !== "object") throw new ErrorType("上游没有返回图片。");
+	if (json.promptFeedback?.blockReason) throw new ErrorType("绘图请求被拦截：" + json.promptFeedback.blockReason);
+	if (Array.isArray(json.candidates)) {
+		for (const candidate of json.candidates) {
+			const parts = candidate?.content?.parts;
+			if (!Array.isArray(parts)) continue;
+			for (const part of parts) {
+				const file = part?.inlineData ?? part?.inline_data;
+				if (!part?.thought && /^image\//i.test(file?.mimeType ?? file?.mime_type) && typeof file.data === "string" && file.data) {
+					if (file.data.length > Math.ceil(limit / 3) * 4) throw new ErrorType("图片太大，请降低分辨率。");
+					return { b64: file.data };
+				}
+			}
+		}
+		throw new ErrorType("Gemini 未返回图片，结束原因：" + (json.candidates[0]?.finishReason || "未知"));
+	}
+}
+
 /**
- * 构造画图请求（OpenAI 风格的 /images/generations）。
+ * 构造画图请求（Gemini 原生或 OpenAI 兼容）。
  * @param {{baseURL:string,key:string,model:string,extra:object,userAgent?:string,headers?:object}} image resolveConfig 里的 image 配置（自定义服务商的 User-Agent 和额外请求头也会带上）
  * @param {string} prompt 画图用的描述
  * @returns {{url:string,headers:Record<string,string>,body:string}} 请求
  */
 export function buildImageRequest(image, prompt) {
-	return {
+	return nativeImage(image, prompt, UpstreamError) ?? {
 		url: endpoint(image.baseURL, "/images/generations"),
 		headers: mergeHeaders({ "Content-Type": "application/json", Accept: "application/json", "User-Agent": image.userAgent || USER_AGENT, ...(image.key && { Authorization: `Bearer ${image.key}` }) }, image.headers),
 		body: JSON.stringify({ model: image.model, prompt, ...image.extra }),
@@ -55,6 +86,8 @@ export function parseImageResponse(status, body, contentType) {
 	} catch {
 		throw notJsonError(status, body, contentType);
 	}
+	const result = imageParts(json, UpstreamError, MAX_IMAGE_BYTES);
+	if (result) return result;
 	if (json.error) throw new UpstreamError(`上游报错：${errorMessage(JSON.stringify(json))}`);
 	// OpenAI 风格是 data[]；硅基流动等是 images[]
 	const item = json.data?.[0] ?? json.images?.[0];
