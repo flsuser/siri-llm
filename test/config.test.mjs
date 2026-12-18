@@ -129,7 +129,7 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "openai", ImageModel: "dall-e-3" }).image.extra, {}, "dall-e-3 不认 output_format");
 
 	const gemini = resolveConfig({ ...chat, ImageProvider: "gemini" }).image;
-	assert.deepEqual([gemini.model, gemini.extra], ["imagen-3.0-generate-002", { response_format: "b64_json" }]);
+	assert.deepEqual([gemini.model, gemini.extra], ["gemini-nano-banana-2.1", { response_format: "b64_json" }]);
 });
 
 test("画图配置：用中转画图时地址和模型名必填，密钥可以不填", () => {
