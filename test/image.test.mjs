@@ -143,3 +143,22 @@ test("inspectImage：给出格式和尺寸；太大、认不出格式时抛出�
 	assert.equal(storedKeys().length, 0);
 	assert.equal(surge.store.has("SiriLLM"), false);
 });
+
+test("Gemini native image requests, errors and final image selection", () => {
+	const cfg = {provider:"gemini",baseURL:"https://generativelanguage.googleapis.com/v1beta/openai",key:"demo",model:"models/gemini-nano-banana-2.1"};
+	const req = buildImageRequest(cfg,"cat");
+	assert.equal(req.url,"https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1:generateContent");
+	assert.equal(req.headers["x-goog-api-key"],"demo");
+	assert.equal(JSON.parse(req.body).contents[0].parts[0].text,"cat");
+	assert.throws(()=>buildImageRequest({...cfg,model:"imagen-3.0-generate-002"},"x"),/停用/);
+	assert.throws(()=>buildImageRequest({...cfg,model:"gemini-foo?key=x"},"x"));
+	assert.ok(buildImageRequest({...cfg,provider:"relay",baseURL:"https://example.org/v1"},"x").url.endsWith("/images/generations"));
+	const read = obj => parseImageResponse(200,JSON.stringify(obj));
+	const image = {mimeType:"image/png",data:"YQ=="};
+	assert.deepEqual(read({candidates:[{content:{parts:[{thought:true,inlineData:{...image,data:"Yg=="}},{text:"ok"},{inlineData:image}]}}]}),{b64:"YQ=="});
+	assert.throws(()=>read({promptFeedback:{blockReason:"SAFETY"}}),/SAFETY/);
+	assert.throws(()=>read({candidates:[{finishReason:"MAX_TOKENS"}]}),/MAX_TOKENS/);
+	assert.throws(()=>read(null));
+	assert.deepEqual(read({data:[{b64_json:"YQ=="}]}),{b64:"YQ=="});
+	assert.throws(()=>parseImageResponse(401,'{"error":{"message":"Bearer private-example"}}'),/REDACTED/);
+});
